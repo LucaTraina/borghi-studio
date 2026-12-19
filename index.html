@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d1c1a"><meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Borghi Studio</title><link rel="stylesheet" href="style.css?v=202612192349"></head><body>
+<div class="app">
+  <aside>
+    <div class="brand">Borghi Studio<small>Programma i reel delle località</small></div>
+    <div class="newproj">
+      <input id="newPlace" type="text" placeholder="Nuova località…">
+      <button class="btn pri" id="btnNew">+</button>
+    </div>
+    <div class="projlist" id="projList"></div>
+    <div class="side-foot">
+      <button class="btn" id="btnSettings">⚙ Impostazioni e API</button>
+      <button class="btn" id="btnBackup">⤓ Backup progetti</button>
+      <label class="btn" style="text-align:center">⤒ Ripristina backup<input type="file" id="inRestore" accept=".json,.zip" hidden></label>
+    </div>
+  </aside>
+  <main>
+    <header>
+      <button class="btn" id="btnMenu" title="Località e impostazioni">☰</button>
+      <h1 id="projTitle">Nessuna località</h1>
+      <nav class="tabs" id="tabs">
+        <button class="tab on" data-v="ricerca">1 · Ricerca</button>
+        <button class="tab" data-v="reference">2 · Reference <span class="n" id="nRef">0</span></button>
+        <button class="tab" data-v="story">3 · Storytelling</button>
+        <button class="tab" data-v="immagini">4 · Immagini e clip <span class="n" id="nImg">0</span></button>
+        <button class="tab" data-v="chat">Chat</button>
+        <button class="tab" data-v="export">Scarica</button>
+      </nav>
+    </header>
+    <div class="content">
+      <div class="empty" id="noProj">Scrivi una località a sinistra (es. "Sciacca") e premi +.<br><br><span class="small">Prima volta? Apri ⚙ Impostazioni e incolla la tua chiave API di Google AI Studio.</span></div>
+
+      <!-- RICERCA -->
+      <section class="view on" id="v-ricerca">
+        <div class="card">
+          <h2>Ricerca sulla località</h2>
+          <p class="muted small">Gemini cerca sul web (Google Search) fatti, luoghi riconoscibili, tradizioni, materiali tipici e storie curiose. Poi l'app usa i luoghi trovati per cercare le foto reali.</p>
+          <div class="row">
+            <input type="text" id="placeInput" class="grow" placeholder="Località">
+            <input type="text" id="placeExtra" class="grow" placeholder="Note opzionali (es. 'concentrati sul mare e sulla festa del patrono')">
+            <button class="btn pri" id="btnResearch">Cerca sul web</button>
+          </div>
+        </div>
+        <div id="researchOut"></div>
+      </section>
+
+      <!-- REFERENCE -->
+      <section class="view" id="v-reference">
+        <div class="card">
+          <h2>Raccolta immagini reali</h2>
+          <p class="muted small">Foto vere da Wikimedia Commons e Openverse (licenze libere). Seleziona quelle buone: le userai come reference per le immagini e potrai scaricarle sul PC.</p>
+          <div class="row">
+            <input type="text" id="refQuery" class="grow" placeholder="Cerca (es. 'Chiesa Madre Alcamo')">
+            <select id="refSource" style="width:auto"><option value="both">Commons + Openverse</option><option value="commons">Solo Wikimedia Commons</option><option value="openverse">Solo Openverse</option></select>
+            <button class="btn pri" id="btnRefSearch">Cerca</button>
+            <button class="btn" id="btnRefAuto" title="Cerca tutti i luoghi trovati nella ricerca">Cerca tutti i luoghi</button>
+          </div>
+          <div class="chips" id="refChips" style="margin-top:10px"></div>
+        </div>
+        <div class="card">
+          <div class="row" style="margin-bottom:10px">
+            <h2 style="margin:0">Collezione</h2>
+            <span class="status" id="refStatus"></span>
+            <span class="grow"></span>
+            <button class="btn sm" id="btnRefOnlySel">Mostra solo selezionate</button>
+            <button class="btn sm" id="btnRefSelAll">Seleziona tutte</button>
+            <button class="btn sm" id="btnRefClear">Togli non selezionate</button>
+            <button class="btn sm pri" id="btnRefDl">⤓ Scarica selezionate</button>
+          </div>
+          <div class="drop" id="refDrop">Trascina qui le tue foto (o <label style="text-decoration:underline;cursor:pointer">scegli file<input type="file" id="refUpload" accept="image/*" multiple hidden></label>) per aggiungerle alla collezione</div>
+          <div class="grid" id="refGrid" style="margin-top:12px"></div>
+        </div>
+      </section>
+
+      <!-- STORY -->
+      <section class="view" id="v-story">
+        <div class="card">
+          <h2>Storytelling del reel</h2>
+          <p class="muted small">Struttura dei reel già fatti: gancio ironico di 7 s, scene in luoghi veri, abiti concettuali fatti coi materiali del posto, 1-2 inquadrature in movimento, finale corale. Niente scritte, niente dialoghi, audio originale.</p>
+          <div class="row">
+            <select id="storyLen" style="width:auto"><option value="30">Reel 30 s</option><option value="20">Reel 20 s</option><option value="45">Reel 45 s</option><option value="7">Solo ganci 7 s</option></select>
+            <select id="storyChars" style="width:auto" title="Quanti personaggi"><option value="0">Personaggi: auto</option><option value="2">2 personaggi</option><option value="3">3 personaggi</option><option value="4">4 personaggi</option><option value="5">5 personaggi</option><option value="6">6 personaggi</option><option value="8">8 personaggi</option></select>
+            <select id="storyCapi" style="width:auto" title="Quanti capi (abiti)"><option value="0">Capi: auto</option><option value="3">3 capi</option><option value="4">4 capi</option><option value="5">5 capi</option><option value="6">6 capi</option><option value="8">8 capi</option><option value="10">10 capi</option><option value="12">12 capi</option></select>
+            <input type="text" id="storyBrief" class="grow" placeholder="Indicazioni tue (es. 'serve qualche uomo', 'gancio sul pesce spada', 'niente vecchiette')">
+            <button class="btn pri" id="btnStory">Crea storytelling</button>
+          </div>
+        </div>
+        <div id="storyOut"></div>
+      </section>
+
+      <!-- IMMAGINI -->
+      <section class="view" id="v-immagini">
+        <div class="card">
+          <h2>Genera o modifica immagini</h2>
+          <div class="fields">
+            <label>Prompt</label><textarea id="genPrompt" placeholder="Descrivi l'immagine. Le reference scelte sotto vengono passate al modello come Image 1, Image 2…"></textarea>
+            <label>Reference</label><div class="thumbs" id="genRefs"></div>
+            <label>Formato</label>
+            <div class="row">
+              <select id="genAspect" style="width:auto"><option>3:4</option><option>9:16</option><option>4:5</option><option>1:1</option><option>16:9</option><option>2:3</option></select>
+              <select id="genSize" style="width:auto"><option>1K</option><option selected>2K</option><option>4K</option></select>
+              <select id="genCount" style="width:auto"><option value="1">1 immagine</option><option value="2" selected>2 immagini</option><option value="4">4 immagini</option></select>
+              <button class="btn pri" id="btnGen">Genera (Gemini)</button>
+              <button class="btn acc" id="btnGenMj" title="Senza reference: genera da zero. Con una reference: Midjourney modifica la prima (foto vera).">Genera con Midjourney</button>
+            </div>
+          </div>
+        </div>
+        <div class="card" id="vidCard">
+          <h2>Clip video (Happy Wan)</h2>
+          <div class="grid big" id="vidGrid"></div>
+        </div>
+        <div class="card">
+          <div class="row" style="margin-bottom:10px">
+            <h2 style="margin:0">Galleria</h2><span class="grow"></span>
+            <button class="btn sm" id="btnMjImport">Importa da Midjourney</button>
+            <label class="btn sm">Aggiungi file<input type="file" id="imgUpload" accept="image/*" multiple hidden></label>
+            <button class="btn sm" id="btnImgSelAll">Seleziona tutte</button>
+            <button class="btn sm pri" id="btnImgDl">⤓ Scarica selezionate</button>
+          </div>
+          <div class="grid big" id="imgGrid"></div>
+        </div>
+        </div>
+      </section>
+
+      <!-- (video card is inside v-immagini) -->
+      <!-- CHAT -->
+      <section class="view" id="v-chat">
+        <div class="chat">
+          <div class="msgs" id="msgs"></div>
+          <div class="composer">
+            <div class="thumbs" id="chatAtt" style="padding:4px"></div>
+            <textarea id="chatIn" placeholder="Chiedi qualcosa sulla località, sullo storytelling, un prompt diverso… (Invio per mandare, Shift+Invio per andare a capo)"></textarea>
+            <div class="row">
+              <label class="small"><input type="checkbox" id="chatWeb" checked> ricerca web</label>
+              <label class="small"><input type="checkbox" id="chatImg"> rispondi con un'immagine</label>
+              <button class="btn sm" id="chatAttach">📎 allega immagini del progetto</button>
+              <span class="grow"></span>
+              <button class="btn sm" id="chatClear">Svuota chat</button>
+              <button class="btn pri" id="chatSend">Invia</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- EXPORT -->
+      <section class="view" id="v-export">
+        <div class="card">
+          <h2>Scarica tutto sul PC</h2>
+          <p class="muted small">Salva una cartella con: reference selezionate, immagini generate, storyboard, prompt Midjourney e prompt video, ricerca con le fonti.</p>
+          <div class="row">
+            <button class="btn pri" id="btnExportFolder">Salva in una cartella del PC…</button>
+            <button class="btn" id="btnExportZip">Scarica come ZIP</button>
+            <span class="status" id="expStatus"></span>
+          </div>
+          <h3>Cosa contiene</h3>
+          <div class="pre" id="expPreview"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- Settings -->
+<div class="modal-bg" id="mSettings"><div class="modal">
+  <h2>Impostazioni</h2>
+  <div class="kv">
+    <label>Chiave API Google</label>
+    <div class="row"><input type="password" id="sKey" class="grow" placeholder="AIza…"><button class="btn sm" id="sKeyShow">mostra</button></div>
+    <span></span><span class="small muted">Si crea gratis su <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Resta salvata solo in questo browser. Le immagini si pagano a consumo sul tuo account Google.</span>
+    <label>Modello testo</label><div class="row"><select id="sText" class="grow"></select><button class="btn sm" id="sLoad">Aggiorna elenco</button></div>
+    <label>Modello immagini</label><select id="sImage"></select>
+    <label>Suffisso Midjourney</label><input type="text" id="sMj" placeholder="--ar 3:4 --profile … --stylize … --v …">
+    <span></span><span class="small muted" id="sMjInfo"></span>
+    <label>Chiave fal.ai (clip)</label><input type="password" id="sFal" placeholder="per Happy Wan: fal.ai → Dashboard → API Keys">
+    <label>Modello video</label><div class="row"><input type="text" id="sVidModel" class="grow"><select id="sVidRes" style="width:auto"><option>1080p</option><option>720p</option><option>480p</option></select><input type="number" id="sVidPrice" step="0.01" style="width:90px" title="Prezzo in $ al secondo, per la stima del costo"></div>
+    <label>Note di stile fisse</label><textarea id="sStyle" placeholder="Regole che valgono per ogni località"></textarea>
+  </div>
+  <p class="small muted" id="sInfo"></p>
+  <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="sTest">Prova chiave</button><button class="btn pri" id="sSave">Salva</button></div>
+</div></div>
+
+<!-- Picker -->
+<div class="modal-bg" id="mPicker"><div class="modal">
+  <div class="row" style="margin-bottom:10px"><h2 style="margin:0" id="pkTitle">Scegli immagini</h2><span class="grow"></span>
+    <span class="chips" id="pkChips"><span class="chip on" data-pk="all">Tutte</span><span class="chip" data-pk="ref">Reference</span><span class="chip" data-pk="gen">Generate</span></span>
+    <button class="btn pri" id="pkOk">Usa selezionate</button></div>
+  <div class="grid" id="pkGrid"></div>
+</div></div>
+
+<!-- Lightbox -->
+<div class="modal-bg" id="mLight"><div class="modal lightbox">
+  <div><img id="lbImg" alt=""></div>
+  <div>
+    <h2 id="lbTitle"></h2>
+    <div class="small muted" id="lbMeta" style="white-space:pre-wrap;max-height:220px;overflow:auto"></div>
+    <hr>
+    <div class="row" style="margin-bottom:8px">
+      <button class="btn sm" id="lbDl">⤓ Scarica</button>
+      <button class="btn sm" id="lbUse">Usa come reference</button>
+      <button class="btn sm" id="lbCopy">Copia prompt</button>
+    </div>
+    <h3 class="small muted" style="text-transform:uppercase;letter-spacing:.08em">Modifica questa immagine (Gemini)</h3>
+    <div class="small muted" style="margin-bottom:4px">Reference per la modifica (foto vere del luogo, personaggi)</div>
+    <div class="thumbs" id="lbRefs" style="margin-bottom:8px"></div>
+    <textarea id="lbEdit" placeholder="Es. 'spegni la scritta PARADISO', 'luce di giorno con cielo azzurro', 'cambia l'abito in rete da pesca'"></textarea>
+    <div class="row" style="margin-top:6px"><select id="lbEditN" style="width:auto"><option value="1">1 versione</option><option value="2">2 versioni</option></select><button class="btn pri" id="lbEditGo">Modifica</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn acc" id="lbAdapt" title="Nano Banana tiene stile, posa e luce di questa immagine e ci mette la persona, il capo e il luogo vero delle reference qui sopra">Adatta: persona + luogo vero</button></div>
+    <hr>
+    <div class="row"><button class="btn sm" id="lbPrev">←</button><button class="btn sm" id="lbNext">→</button><span class="grow"></span><button class="btn sm" id="lbDel">Elimina</button><button class="btn sm" id="lbClose">Chiudi</button></div>
+  </div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="jszip.min.js"></script><script src="app.js?v=202612192349"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script></body></html>
