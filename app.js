@@ -1,3 +1,4 @@
+const BS_BRIDGE_SRC = "function bsBridgeMain(e){if(window.__bsBridge)return void window.__bsBridge.hello();const t=e=>new Promise(t=>setTimeout(t,e)),n={headers:{\"x-csrf-protection\":\"1\"}},i=e=>String(e||\"\").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g)||[],a=document.createElement(\"div\");a.style.cssText=\"position:fixed;left:8px;right:8px;top:8px;z-index:2147483647;background:#1d1c1a;color:#fff;font:13px/1.35 system-ui,sans-serif;padding:9px 12px;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.4);pointer-events:none;opacity:.94\",document.documentElement.appendChild(a);const r={queued:0,running:0,done:0,err:0,last:\"\"},o=()=>{a.textContent=\"Borghi Studio collegato \u00b7 in attesa \"+r.queued+\" \u00b7 in lavorazione \"+r.running+\" \u00b7 pronti \"+r.done+(r.err?\" \u00b7 errori \"+r.err:\"\")+(r.last?\" \u2014 \"+r.last:\"\")+(window.opener?\"\":\" \u2014 ATTENZIONE: apri Midjourney dal pulsante dentro Borghi Studio\")},s=t=>{try{window.opener&&window.opener.postMessage(Object.assign({bs:1},t),e)}catch(e){}},c=(e,t)=>{r.last=t,o(),s({type:\"state\",id:e,state:t})};async function d(e){const t=await async function(){let e=sessionStorage.getItem(\"__bs_uid\");if(!e){const t=performance.getEntriesByType(\"resource\").map(e=>e.name).find(e=>e.includes(\"/api/imagine?\")&&e.includes(\"user_id=\"));t&&(e=new URL(t).searchParams.get(\"user_id\"))}if(!e)try{const t=(await(await fetch(\"/api/user-mutable-state\",n)).text()).match(/\"user_id\"\\s*:\\s*\"([0-9a-f-]{36})\"/);t&&(e=t[1])}catch(e){}return e&&sessionStorage.setItem(\"__bs_uid\",e),e}();if(!t)throw new Error(\"Non riesco a leggere il tuo account Midjourney: ricarica la pagina e riavvia il segnalibro.\");const i=await fetch(\"/api/imagine?user_id=\"+t+\"&page_size=\"+(e||40),n);if(!i.ok)throw new Error(\"Midjourney HTTP \"+i.status);const a=await i.json();let r=\"\";try{r=await(await fetch(\"/api/user-queue\",n)).text()}catch(e){}return{jobs:(a.data||[]).map(e=>({id:e.id,t:e.enqueue_time,cmd:e.full_command,n:e.batch_size||4,w:e.width,h:e.height,video:!!e.video_segments})),queue:r}}async function l(e,t){const n=await fetch(\"https://cdn.midjourney.com/\"+e+\"/0_\"+t+\".png\");return n.ok?await n.blob():null}async function u(e){const n=[];for(let i=0;i<(e.n||4);i++){let a=null;for(let n=0;n<3&&!a;n++){try{a=await l(e.id,i)}catch(e){}a||await t(1500)}a&&n.push(a)}return n}const p=()=>document.querySelector(\"textarea#desktop_input_bar\")||[...document.querySelectorAll(\"textarea\")].find(e=>e.offsetParent)||null,f=e=>[...document.querySelectorAll(\"button\")].find(t=>(t.getAttribute(\"aria-label\")||\"\")===e&&t.offsetParent);async function w(e,n,i){if(!location.pathname.startsWith(\"/imagine\"))throw new Error(\"Apri la pagina Create (midjourney.com/imagine) e riavvia il segnalibro.\");let a=null;for(let e=0;e<20&&!a;e++)a=p(),a||await t(500);if(!a)throw new Error(\"Entra nel tuo account Midjourney e riavvia il segnalibro.\");const r=f(\"Clear Attachments\")||(o=\"Clear all\",[...document.querySelectorAll(\"button\")].find(e=>(e.innerText||\"\").trim()===o&&e.offsetParent));var o;if(r&&(r.click(),await t(700)),n){const e=[...document.querySelectorAll(\"button\")].find(e=>(e.getAttribute(\"aria-label\")||\"\").startsWith(\"Attachments\"));if(!e)throw new Error(\"Non trovo il pulsante Attachments di Midjourney\");let a=document.querySelector(\"input[type=file]\");if(!a){e.click();for(let e=0;e<20&&!a;e++)await t(300),a=document.querySelector(\"input[type=file]\")}if(!a)throw new Error(\"Non riesco ad aprire gli allegati di Midjourney\");const r=new DataTransfer;r.items.add(new File([n],i||\"reference.jpg\",{type:n.type||\"image/jpeg\"})),a.files=r.files,a.dispatchEvent(new Event(\"change\",{bubbles:!0})),await t(6e3)}a=p(),Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,\"value\").set.call(a,e),a.dispatchEvent(new Event(\"input\",{bubbles:!0})),a.focus(),await t(500)}async function y(){const e=f(\"Send\");if(e)e.click();else{const e=p();for(const t of[\"keydown\",\"keypress\",\"keyup\"])e.dispatchEvent(new KeyboardEvent(t,{key:\"Enter\",code:\"Enter\",keyCode:13,which:13,bubbles:!0,cancelable:!0}))}await t(1800);const n=p();return!(n&&n.value.trim())}const m=new Set;let g=Promise.resolve(),h=0,b=0;const v=new Map;function j(e){if(v.has(e.id))return E(e.id);const n={state:\"queued\"};v.set(e.id,n),r.queued++,o();const a=()=>async function(e){for(;h>=4;)await t(3e3);const n=5e3+4e3*Math.random()-(Date.now()-b);n>0&&await t(n),c(e.id,\"invio\");const a=await d(40),r=new Set([...a.jobs.map(e=>e.id),...i(a.queue)]);await w(e.prompt,e.image||null,e.name);let o=await y();if(o||(o=await y()),!o)throw new Error(\"Midjourney non ha accettato il prompt (resta scritto nella barra).\");b=Date.now(),h++;let s=null;for(let e=0;e<8&&!s;e++){let e;await t(1500);try{e=await d(40)}catch(e){continue}const n=[...new Set([...i(e.queue),...e.jobs.map(e=>e.id)])].filter(e=>!r.has(e)&&!m.has(e));n.length&&(s=n.find(t=>e.jobs.some(e=>e.id===t))||n[0])}return s&&m.add(s),{before:r,jobId:s}}(e),s=g.then(a,a);g=s.catch(()=>{}),s.then(async i=>{n.state=\"running\",r.queued--,r.running++,o();const a=await async function(e,n){const i=e=>String(e||\"\").replace(/\\s+/g,\" \").trim().toLowerCase(),a=i(e.prompt.split(\" --\")[0]).slice(0,60);try{for(let r=0;r<150;r++){let o;await t(r<4?3e3:5e3);try{o=await d(40)}catch(e){continue}let s=n.jobId?o.jobs.find(e=>e.id===n.jobId):null;if(s||(s=o.jobs.filter(e=>!n.before.has(e.id)&&!e.video&&!m.has(e.id)).reverse().find(e=>i(e.cmd).includes(a))||null,s&&(m.add(s.id),n.jobId=s.id)),s&&!o.queue.includes(s.id)&&await l(s.id,0).catch(()=>null))return s;c(e.id,s?\"in lavorazione\":\"in coda\")}throw new Error(\"Tempo scaduto in attesa del risultato di Midjourney\")}finally{h=Math.max(0,h-1)}}(e,i);c(e.id,\"scarico\");const s=await u(a);if(!s.length)throw new Error(\"Immagini non scaricabili\");n.state=\"done\",n.result={job:{id:a.id,cmd:a.cmd,n:a.n},blobs:s},r.running--,r.done++,c(e.id,\"pronto\"),E(e.id)}).catch(t=>{\"queued\"===n.state?r.queued--:r.running=Math.max(0,r.running-1),n.state=\"error\",n.error=String(t&&t.message||t),r.err++,c(e.id,\"errore\"),E(e.id)})}function E(e){const t=v.get(e);if(!t)return s({type:\"unknown\",id:e});\"done\"===t.state?s({type:\"result\",id:e,job:t.result.job,blobs:t.result.blobs}):\"error\"===t.state?s({type:\"error\",id:e,error:t.error}):s({type:\"state\",id:e,state:\"queued\"===t.state?\"in coda\":\"in lavorazione\"})}window.addEventListener(\"message\",async t=>{if(t.origin!==e)return;const n=t.data;if(n&&1===n.bs)if(\"ping\"===n.type)s({type:\"ready\"});else if(\"submit\"===n.type)j(n);else if(\"sync\"===n.type)(n.ids||[]).forEach(E);else if(\"ack\"===n.type){const e=v.get(n.id);e&&(e.result=null,e.state=\"acked\")}else if(\"rpc\"===n.type)try{const e=\"jobs\"===n.fn?await d(n.args&&n.args[0]):\"images\"===n.fn?await u(n.args[0]):null;s({type:\"reply\",id:n.id,result:e})}catch(e){s({type:\"reply\",id:n.id,error:String(e&&e.message||e)})}}),setInterval(()=>s({type:\"ready\"}),4e3),document.addEventListener(\"visibilitychange\",()=>{document.hidden||o()}),window.__bsBridge={hello(){o(),s({type:\"ready\"})},enqueue:j,jobs:d,images:u,prepare:w,send:y,st:r},o(),s({type:\"ready\"})}\n";
 'use strict';
 /* ============ util ============ */
 const $ = s => document.querySelector(s);
@@ -975,10 +976,11 @@ function mjPageImage(jobId, i) {
 
 /* --- controller (extension page) --- */
 const MJ = {
-  get available() { return typeof chrome !== 'undefined' && !!(chrome.scripting && chrome.tabs && chrome.debugger); },
+  get ext() { return typeof chrome !== 'undefined' && !!(chrome.scripting && chrome.tabs && chrome.debugger); },
+  get available() { return this.ext || MJB.capable; },
   tabId: null, chain: Promise.resolve(), inFlight: 0, lastSubmit: 0, claimed: new Set(),
   uuids(s) { return String(s || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g) || []; },
-  need() { if (!this.available) { toast('Midjourney automatico funziona solo aprendo Borghi Studio dall\'estensione Chrome (vedi LEGGIMI).', true); return false; } return true; },
+  need() { if (!this.ext && MJB.capable) { if (MJB.connected) return true; mjPhoneDialog(); return false; } if (!this.available) { toast('Midjourney automatico funziona solo aprendo Borghi Studio dall\'estensione Chrome (vedi LEGGIMI).', true); return false; } return true; },
   async exec(func, args = []) {
     const r = await chrome.scripting.executeScript({ target: { tabId: this.tabId }, world: 'MAIN', func, args });
     return r && r[0] ? r[0].result : null;
@@ -1003,6 +1005,7 @@ const MJ = {
     } finally { try { await chrome.debugger.detach(tgt); } catch (e) { } }
   },
   async jobs(n) {
+    if (!this.ext) return MJB.rpc('jobs', [n || 40]);
     await this.ensureTab(); let r = await this.exec(mjPageJobs, [n || 40]);
     if (r && r.err === 'uid') { await chrome.tabs.reload(this.tabId); await sleep(1000); await this.waitLoaded(this.tabId); await sleep(3000); r = await this.exec(mjPageJobs, [n || 40]); }
     if (!r || r.err) throw new Error('Midjourney: non riesco a leggere i job' + (r && r.err ? ' (' + r.err + ')' : '') + '. Controlla di essere entrato nel tuo account su midjourney.com.');
@@ -1058,6 +1061,7 @@ const MJ = {
     } finally { this.inFlight = Math.max(0, this.inFlight - 1); }
   },
   async jobImages(job) {
+    if (!this.ext) return MJB.rpc('images', [{ id: job.id, n: job.n }]);
     const out = [];
     for (let i = 0; i < (job.n || 4); i++) {
       let d = i === 0 && job._first ? { data: job._first } : null;
@@ -1067,6 +1071,88 @@ const MJ = {
     return out;
   },
 };
+/* --- phone / plain browser: talk to a helper started by a bookmark inside the midjourney.com tab --- */
+const MJB = {
+  ORIGIN: 'https://www.midjourney.com', win: null, lastReady: 0, lastSync: 0, waiters: new Map(), rpcs: new Map(),
+  get capable() { return location.protocol === 'https:' && !MJ.ext; },
+  get connected() { return !!this.win && Date.now() - this.lastReady < 12000; },
+  get standalone() { return !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches); },
+  code() { return 'javascript:' + encodeURIComponent('(function(){' + BS_BRIDGE_SRC + ';bsBridgeMain(' + JSON.stringify(location.origin) + ')})()'); },
+  open() { this.win = window.open(MJ_URL, 'bs_mj'); },
+  send(m) { this.win.postMessage(Object.assign({ bs: 1 }, m), this.ORIGIN); },
+  loadPending() { try { return JSON.parse(localStorage.getItem('bs-mj-pending') || '[]'); } catch (e) { return []; } },
+  savePending(a) { localStorage.setItem('bs-mj-pending', JSON.stringify(a)); },
+  dropPending(id) { this.savePending(this.loadPending().filter(x => x.id !== id)); },
+  init() { if (this.capable) window.addEventListener('message', e => this.onMsg(e).catch(err => console.error(err))); },
+  rpc(fn, args) {
+    if (!this.connected) return Promise.reject(new Error('Midjourney non è collegato: apri "Collega Midjourney".'));
+    const id = uid('r');
+    return new Promise((res, rej) => { this.rpcs.set(id, { res, rej }); this.send({ type: 'rpc', id, fn, args }); setTimeout(() => { if (this.rpcs.delete(id)) rej(new Error('Midjourney non risponde: tieni aperta la scheda di Midjourney.')); }, 180000); });
+  },
+  // returns {job, blobs}; the helper in the Midjourney tab does the pacing, the waiting and the download
+  task(t, onState) {
+    const pend = this.loadPending(); pend.push({ id: t.id, projId: t.projId, title: t.title, sceneN: t.sceneN, refs: t.refs || [], at: Date.now() }); this.savePending(pend);
+    return new Promise((res, rej) => { this.waiters.set(t.id, { res, rej, onState }); this.send({ type: 'submit', id: t.id, prompt: t.prompt, image: t.image || null, name: t.name || null }); });
+  },
+  async onMsg(e) {
+    if (e.origin !== this.ORIGIN) return; const m = e.data; if (!m || m.bs !== 1) return;
+    const was = this.connected; this.win = e.source; this.lastReady = Date.now();
+    if (!was) mjPhoneStatus();
+    if (m.type === 'ready') {
+      const ids = this.loadPending().map(x => x.id);
+      if (ids.length && Date.now() - this.lastSync > 20000) { this.lastSync = Date.now(); this.send({ type: 'sync', ids }); }
+      return;
+    }
+    if (m.type === 'reply') { const r = this.rpcs.get(m.id); if (r) { this.rpcs.delete(m.id); m.error ? r.rej(new Error(m.error)) : r.res(m.result); } return; }
+    const w = this.waiters.get(m.id);
+    if (m.type === 'state') { if (w && w.onState) w.onState(m.state); return; }
+    if (m.type === 'result') {
+      this.send({ type: 'ack', id: m.id });
+      if (w) { this.waiters.delete(m.id); this.dropPending(m.id); return w.res({ job: m.job, blobs: m.blobs }); }
+      // the app was reloaded while Midjourney was working: store the result from the saved note
+      const rec = this.loadPending().find(x => x.id === m.id); if (!rec) return; this.dropPending(m.id);
+      const proj = P && P.id === rec.projId ? P : (await DB.allProjects()).find(x => x.id === rec.projId); if (!proj) return;
+      const made = await mjStore(proj, m.job, m.blobs, { title: rec.title || 'Midjourney', sceneN: rec.sceneN, refs: rec.refs || [] });
+      const sc = rec.sceneN != null && proj.story && (proj.story.scene || []).find(x => x.n === rec.sceneN);
+      if (sc) { sc.imageIds = [...(sc.imageIds || []), ...made.map(x => x.id)]; if (proj === P) save(); else await DB.putProject(JSON.parse(JSON.stringify(proj))); }
+      if (proj === P) { renderImages(); if (curTab === 'story') renderStory(); }
+      toast('Midjourney: ' + made.length + ' immagini arrivate (' + (rec.title || '') + ')');
+      return;
+    }
+    if (m.type === 'error' || m.type === 'unknown') {
+      const msg = m.type === 'unknown' ? 'La pagina di Midjourney è stata ricaricata e questo prompt è andato perso. Se le immagini esistono già le trovi con "Importa da Midjourney".' : 'Midjourney: ' + m.error;
+      const had = this.loadPending().some(x => x.id === m.id); this.dropPending(m.id);
+      if (w) { this.waiters.delete(m.id); w.rej(new Error(msg)); } else if (had) toast(msg, true, 9000);
+    }
+  },
+};
+function mjPhoneStatus() {
+  const s = $('#mjpStatus'); if (!s) return;
+  s.textContent = MJB.connected ? '✓ Midjourney è collegato. Puoi chiudere questa finestra e usare i pulsanti Midjourney.' : 'Non ancora collegato.';
+  s.style.color = MJB.connected ? 'var(--ok, #2e7d4f)' : '';
+}
+function mjPhoneDialog() {
+  let m = $('#mMjPhone');
+  if (!m) {
+    const step = (n, t, ...kids) => el('div', { style: 'margin:0 0 14px' }, el('div', { style: 'font-weight:600;margin-bottom:4px', text: n + '. ' + t }), ...kids);
+    const note = t => el('div', { class: 'small muted', text: t });
+    m = el('div', { class: 'modal-bg', id: 'mMjPhone' }, el('div', { class: 'modal', style: 'max-width:560px' },
+      el('h2', { text: 'Collega Midjourney' }),
+      MJB.standalone ? el('p', { class: 'small', style: 'color:#b3261e', text: 'Hai aperto l\'app dall\'icona. Per Midjourney aprila dentro Chrome (stesso indirizzo, i tuoi progetti sono gli stessi), perché serve la barra degli indirizzi.' }) : null,
+      step(1, 'Solo la prima volta: salva il segnalibro',
+        el('button', { class: 'btn', text: 'Copia il codice', onclick: () => copyText(MJB.code()) }),
+        note('In Chrome aggiungi ai segnalibri una pagina qualsiasi (⋮ poi ☆). Poi ⋮ → Segnalibri → tieni premuto su quel segnalibro → Modifica: come nome scrivi borghimj, nel campo URL cancella tutto e incolla il codice. Salva.')),
+      step(2, 'Apri Midjourney da qui', el('button', { class: 'btn pri', text: 'Apri Midjourney', onclick: () => MJB.open() }), note('Si apre in un\'altra scheda. Entra nel tuo account se serve.')),
+      step(3, 'Nella scheda di Midjourney avvia il segnalibro', note('Tocca la barra degli indirizzi, scrivi borghimj e tocca il segnalibro con la stellina che compare sotto. In alto appare la striscia nera "Borghi Studio collegato". Va rifatto ogni volta che riapri o ricarichi Midjourney.')),
+      step(4, 'Torna qui e lancia i prompt', note('Dopo averli lanciati, tieni sullo schermo la scheda di Midjourney finché la striscia nera dice che sono pronti (oppure usa lo schermo diviso): il telefono mette in pausa le schede nascoste. Quando torni qui le immagini entrano nella galleria.')),
+      el('p', { id: 'mjpStatus', style: 'font-weight:600' }),
+      el('p', { class: 'small muted', text: 'Funziona sul tuo account, un prompt alla volta con pause. Automatizzare Midjourney è contro le sue regole: resta un rischio per l\'account, come sul PC.' }),
+      el('div', { class: 'row', style: 'justify-content:flex-end' }, el('button', { class: 'btn', text: 'Chiudi', onclick: () => m.classList.remove('on') }))));
+    m.addEventListener('mousedown', e => { if (e.target === m) m.classList.remove('on'); });
+    document.body.append(m);
+  }
+  m.classList.add('on'); mjPhoneStatus();
+}
 async function mjStore(proj, job, blobs, meta) {
   const made = [];
   for (let i = 0; i < blobs.length; i++) {
@@ -1087,11 +1173,19 @@ async function mjGenerate({ prompt, baseId, title, sceneN }) {
   try {
     let blob = null, name = null;
     if (baseId) { const it = findItem(baseId); if (it) { blob = await itemBlob(it); name = safeName(it.title, 40) + '.jpg'; } }
-    const sub = await MJ.submit(full, blob, name);
     const st = s => { job.title = 'MJ · ' + (title || '') + ' · ' + s; if (curTab === 'immagini') renderImages(); };
-    st('in coda');
-    const done = await MJ.waitJob(full, sub, st);
-    st('scarico'); const blobs = await MJ.jobImages(done);
+    let done, blobs;
+    if (MJ.ext) {
+      const sub = await MJ.submit(full, blob, name);
+      st('in coda');
+      done = await MJ.waitJob(full, sub, st);
+      st('scarico'); blobs = await MJ.jobImages(done);
+    } else {
+      if (blob) blob = await shrink(blob, 1920, 0.92);
+      st('in coda');
+      const r = await MJB.task({ id: job.id, projId: proj.id, prompt: full, image: blob, name, title: title || 'Midjourney', sceneN, refs: baseId ? [baseId] : [] }, st);
+      done = r.job; blobs = r.blobs;
+    }
     if (!blobs.length) throw new Error('Midjourney: immagini non scaricabili');
     if (P !== proj) toast('Risultato Midjourney salvato in "' + proj.name + '"');
     return await mjStore(proj, done, blobs, { title: title || 'Midjourney', sceneN, refs: baseId ? [baseId] : [] });
@@ -1448,6 +1542,7 @@ async function loadProjects() {
 async function init() {
   Settings.load(); await DB.open();
   if (!MJ.available) document.body.classList.add('no-mj');
+  MJB.init();
   $('#btnMenu').onclick = () => document.body.classList.toggle('menu-open');
   $('#projList').addEventListener('click', () => document.body.classList.remove('menu-open'));
   $('#btnNew').onclick = createProject; $('#newPlace').onkeydown = e => { if (e.key === 'Enter') createProject(); };
@@ -1488,7 +1583,8 @@ async function init() {
   $('#btnGenMj').onclick = () => { const p = $('#genPrompt').value.trim(); if (!p) return toast('Scrivi il prompt', true); mjGenerate({ prompt: p, baseId: (P.genRefs || [])[0], title: p.slice(0, 40) }); };
   $('#btnMjImport').onclick = mjImportDialog;
   $('#imgUpload').onchange = e => { addFiles([...e.target.files], 'gen'); e.target.value = ''; };
-  $('#sMjInfo').textContent = MJ.available ? 'Midjourney automatico attivo: l\'app usa la scheda midjourney.com del tuo Chrome. Togli il chip Personalization dalla barra di Midjourney se vuoi solo i profili scritti qui.' : 'Midjourney automatico: apri l\'app dall\'estensione Chrome (vedi LEGGIMI). Da qui puoi solo copiare i prompt.';
+  $('#sMjInfo').textContent = MJ.available ? 'Midjourney automatico attivo: l\'app usa la scheda midjourney.com del tuo Chrome. Togli il chip Personalization dalla barra di Midjourney se vuoi solo i profili scritti qui.' : (MJB.capable ? '' : 'Midjourney automatico: apri l\'app dall\'estensione Chrome (vedi LEGGIMI). Da qui puoi solo copiare i prompt.');
+  if (!MJ.ext && MJB.capable) $('#sMjInfo').replaceChildren('Midjourney automatico sul telefono: ', el('a', { href: '#', text: 'Collega Midjourney', onclick: e => { e.preventDefault(); closeModal('mSettings'); mjPhoneDialog(); } }));
   $('#btnImgSelAll').onclick = () => { const all = P.images.every(i => i.selected); P.images.forEach(i => i.selected = !all); save(); renderImages(); };
   $('#btnImgDl').onclick = downloadSelectedImages;
   // picker
