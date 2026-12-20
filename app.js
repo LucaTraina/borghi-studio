@@ -507,7 +507,7 @@ ${brief ? 'Indicazioni del regista: ' + brief + '\n' : ''}${shape}
 ${nChars ? `Crea ESATTAMENTE ${nChars} personaggi.` : 'Crea da 3 a 5 personaggi.'} ${nCapi ? `Crea ESATTAMENTE ${nCapi} capi` : 'Crea da 4 a 8 capi'} (abiti concettuali di alta moda, ognuno costruito con un materiale diverso del luogo) nell'elenco "capi". I personaggi sono solo PERSONE (volto e corpo): tutti gli abiti stanno nei capi, mai nella descrizione del personaggio. Un personaggio può cambiare capo da una scena all'altra; ogni capo deve comparire in almeno una scena. In ogni scena indica in "capi" gli id dei capi indossati.
 
 Per ogni scena con un luogo riconoscibile scegli in "ref_ids" i numeri delle foto reali da usare (1-3), così l'immagine resta fedele al posto vero.
-I prompt immagine e video vanno in INGLESE, descrittivi, senza titoli o etichette. Il prompt immagine descrive un fotogramma fotografico realistico (soggetti, abito con materiali, azione, luogo, luce, inquadratura). Il prompt Midjourney è una frase pulita senza parametri. Il prompt video descrive azione e movimento di camera in ordine temporale, realistico, senza dialoghi né scritte.
+I prompt immagine e video vanno in INGLESE, descrittivi, senza titoli o etichette. Il prompt immagine descrive un fotogramma fotografico realistico (soggetti, abito con materiali, azione, luogo, luce, inquadratura). Il prompt Midjourney è una frase pulita senza parametri. Il prompt video segue le regole di Happy Wan: shot numerati con i secondi che coprono tutta la durata della scena senza buchi, nella forma "Shot 1 (0.0–3.0 s): ..."; in ogni shot il soggetto chiamato per nome, UNA azione chiara con il tempo per accadere, grandezza dell'inquadratura con UN solo movimento di camera, e alla fine "Sound:" con le sorgenti dei suoni d'ambiente e il momento in cui si sentono. Movimento fisicamente credibile, nessun dialogo, nessuna musica, nessuna scritta. Non usare tag @Image: li aggiunge l'app quando crea la clip.
 
 Rispondi SOLO con JSON:
 {
@@ -660,7 +660,7 @@ ORA in questa scena ci sono SOLO queste persone: ${chars.length ? JSON.stringify
 e indossano SOLO questi capi: ${capi.length ? JSON.stringify(capi.map(c => ({ nome: c.nome, materiale: c.materiale, descrizione: c.descrizione, per: (charById(c.indossato_da) || {}).nome || '' }))) : '(nessun capo scelto: lascia l\'abito attuale della scena)'}
 ${capi.length ? 'Il capo scelto è L\'UNICO abito della scena: sostituisce qualsiasi abito citato nei prompt attuali o nella descrizione della persona. Della persona tieni solo volto, corpo, età, capelli. Descrivi il capo in modo esplicito e dettagliato (forma, materiale, colore) in tutti e tre i prompt. Se i capi sono meno delle persone, assegnali in modo sensato e vesti le altre con abiti neutri scuri.' : ''}
 
-Riscrivi i tre prompt (in inglese, puliti, senza etichette né parametri) e il campo abito (in italiano) in modo che descrivano esattamente queste persone e questi capi, tenendo uguali luogo, azione, inquadratura e luce. Togli ogni riferimento a persone o abiti non scelti.
+Il prompt video resta a shot numerati con i secondi ("Shot 1 (0.0–3.0 s): ...", soggetto per nome, una azione, un movimento di camera, "Sound:" con i suoni d'ambiente), senza tag @Image. Riscrivi i tre prompt (in inglese, puliti, senza etichette né parametri) e il campo abito (in italiano) in modo che descrivano esattamente queste persone e questi capi, tenendo uguali luogo, azione, inquadratura e luce. Togli ogni riferimento a persone o abiti non scelti.
 Rispondi SOLO con JSON: {"abito":"","prompt_immagine":"","prompt_midjourney":"","prompt_video":""}` });
     const j = parseJSONloose(r.text); if (!j) throw new Error('risposta non leggibile');
     for (const k of ['abito', 'prompt_immagine', 'prompt_midjourney', 'prompt_video']) if (j[k]) { s[k] = j[k]; if (ui[k]) { ui[k].value = j[k]; ui[k].classList.add('flash'); setTimeout(() => ui[k].classList.remove('flash'), 4000); } }
@@ -760,12 +760,12 @@ async function genAllScenes() {
 function fullVideoPrompt(withRefs) {
   const S = P.story; const tcs = sceneTimecodes();
   const refs = []; const idx = id => { let i = refs.indexOf(id); if (i < 0) { refs.push(id); i = refs.length - 1; } return i + 1; };
-  const charLines = (S.personaggi || []).map(c => c.imageId ? `Image ${idx(c.imageId)}: ${c.nome} — ${c.descrizione}` : `${c.nome} — ${c.descrizione}`);
+  const charLines = (S.personaggi || []).map(c => c.imageId ? `@Image${idx(c.imageId)}: ${c.nome} — ${c.descrizione}` : `${c.nome} — ${c.descrizione}`);
   const shots = (S.scene || []).map((s, i) => {
-    const locs = (s.refIds || []).map(id => 'Image ' + idx(id)).join(', ');
+    const locs = (s.refIds || []).map(id => '@Image' + idx(id)).join(', ');
     return `[${fmtT(tcs[i][0])}-${fmtT(tcs[i][1])}] ${s.prompt_video || s.azione}${locs ? ` (location: ${locs})` : ''}`;
   });
-  const refList = refs.map((id, i) => { const it = findItem(id); return `Image ${i + 1} = ${it ? it.title : id}`; });
+  const refList = refs.map((id, i) => { const it = findItem(id); return `@Image${i + 1} = ${it ? it.title : id}`; });
   const text = `${S.titolo || P.place} — vertical 9:16, ${tcs.length ? tcs[tcs.length - 1][1] : ''} s, realistic motion, original ambient sound only, no music, no dialogue, no on-screen text.\n\nCharacters:\n${charLines.join('\n')}\n\nShots:\n${shots.join('\n')}\n\nReferences (upload in this order):\n${refList.join('\n')}`;
   return withRefs ? { text, refs } : text;
 }
@@ -1326,40 +1326,150 @@ async function makeClip({ prompt, refIds, dur, title, sceneN }) {
   videoPending = videoPending.filter(x => x !== pend); renderVideos();
   if (job) pollVideoJob(proj, job);
 }
-function clipRefLines(ids, s) {
-  return ids.map((id, i) => {
-    const x = classifyRef(id); if (!x) return ''; const n = i + 1;
-    if (x.role === 'char') return `Image ${n} is the person ${x.c.nome}: same face, hair and body in every frame${ids.some(y => (classifyRef(y) || {}).role === 'capo') ? '; ignore the clothes in that image, the outfit comes from the garment image' : ''}.`;
-    if (x.role === 'capo') return `Image ${n} is the garment "${x.c.nome}": the outfit must match it exactly.`;
-    if (x.role === 'location') return `Image ${n} is a real photo of ${(s && s.luogo) || x.it.title || 'the place'}: the setting must be this real place, faithful to it.`;
-    return `Image ${n} is a still of this scene: match its look, people, outfit, setting and light. Use it as a reference, not necessarily as the first frame.`;
-  }).filter(Boolean).join('\n');
+/* ---- video prompt writing: HappyWan rules (reference block with @Image tags, setup, timed shots, sound) ---- */
+const VIDEO_RULES = `You write prompts for the HappyWan reference-to-video model. The model has no prompt enhancer: the prompt is executed exactly as written, so it must be complete and concrete. Write in English, plain text, no markdown, no headings with symbols.
+Use exactly this structure:
+
+Overview: one sentence with the type of video, the central event and the tone.
+
+References: one line per provided tag, in tag order, in the form "@Image1: <stable name>, <what this image supplies>. Keep: <...>. Ignore: <...>."
+- Use ONLY the tags you are given. Never invent, renumber or merge tags.
+- A person: one reference per person, described as a character (overall appearance, hairstyle, build, attitude). Never write face-swap wording such as "same face", "keep this exact face" or lists of facial features.
+- When a garment reference is given, say that the clothes visible in the person's image are ignored and the outfit comes from the garment reference; for the garment keep silhouette, construction, colour and material, and say how it moves.
+- A real place photo: the setting must be this real place, faithful to its layout and architecture; ignore people and vehicles in it.
+- A still of the scene: use it for look, composition, outfit and light; it is a reference, not necessarily the first frame.
+- Say explicitly what must NOT be carried over from each reference.
+
+Setup: the scene, the subjects with the stable names defined above and the visible facts you can read in the images (colours, materials, construction), light, colour and texture. Then the global rules on one line.
+
+Shots: numbered shots with time ranges that cover 0.0 s to the full duration with no gaps, in the form "Shot 1 (0.0–3.0 s): ...". Each shot states: the subject by stable name (add the tag in brackets the first time it appears, e.g. "Rosa (@Image2)"), ONE clear action or event with enough time to happen, shot size and angle with ONE main camera movement (or "fixed camera"), and a final "Sound:" sentence naming the sound sources and the moment they are heard. Restate continuity between adjacent shots (position, direction, what each hand holds, light). Use 1 to 3 shots up to 8 seconds, more only for longer videos.
+
+Describe only what you can see in the references or were told. Motion must be physically believable. Return ONLY the prompt text.`;
+const VC_ROLES = { char: 'Persona', capo: 'Capo', location: 'Luogo vero', still: 'Fotogramma della scena', other: 'Stile / altro' };
+const VC_ROLE_EN = { char: 'a person (character)', capo: 'a garment / outfit', location: 'a real photo of the place', still: 'a still of this scene', other: 'style or other reference' };
+let VC = null;
+function vcGlobalRules() {
+  return 'Vertical 9:16. Realistic, physically believable motion. ' + (VC.speech ? 'Dialogue is allowed only where the brief asks for it: name the speaker and write the exact line in quotes, in its original language. ' : 'Nobody speaks. No narration. No dialogue. ') + (VC.music ? 'Music only as described in the brief. ' : 'Sound: only the natural ambient sound of the place and of the actions. No BGM, no music. ') + 'No subtitles. No on-screen text. No captions. No watermark.';
 }
+async function vcWrite(change) {
+  if (!Settings.key) { toast('Serve la chiave Google nelle Impostazioni.', true); return; }
+  const say = t => { const e = $('#vcStatus'); if (e) e.textContent = t; };
+  VC.brief = $('#vcBrief').value.trim(); VC.dur = Math.max(2, Math.min(45, Math.round(+$('#vcDur').value || 7))); VC.prompt = $('#vcPrompt').value;
+  if (!VC.brief && !VC.prompt) return toast('Scrivi prima cosa deve succedere nel video.', true);
+  say(change ? 'Applico la modifica…' : 'Scrivo il prompt…'); $('#vcWrite').disabled = true; $('#vcFix').disabled = true;
+  try {
+    const parts = [];
+    const lines = VC.refs.map((r, i) => `@Image${i + 1} = ${VC_ROLE_EN[r.role]}${r.name ? ', name: ' + r.name : ''}${r.note ? ' — ' + r.note : ''}`);
+    let text = `Duration: ${VC.dur} seconds.\nGlobal rules to put in the Setup: ${vcGlobalRules()}\n\nReferences provided (${VC.refs.length}), attached below in this order:\n${lines.join('\n') || '(none: do not mention any tag)'}\n\nWhat must happen (brief, may be in Italian):\n${VC.brief}`;
+    if (change) text += `\n\nCurrent prompt:\n${VC.prompt}\n\nRewrite the whole prompt applying ONLY this change and keeping the structure and everything else: ${change}`;
+    else if (VC.prompt.trim()) text += `\n\nA previous draft exists; write a fresh, better one:\n${VC.prompt}`;
+    parts.push({ text });
+    for (let i = 0; i < VC.refs.length; i++) { const it = findItem(VC.refs[i].id); if (!it) continue; try { const b = await shrink(await itemBlob(it), 768, 0.85); parts.push({ text: `@Image${i + 1}:` }, { inlineData: { mimeType: b.type || 'image/jpeg', data: await blobToB64(b) } }); } catch (e) { } }
+    const r = await Gemini.text({ contents: [{ role: 'user', parts }], system: VIDEO_RULES + (Settings.style ? '\n\nHouse style notes of the author (follow them unless the brief says otherwise):\n' + Settings.style : ''), temperature: 0.6 });
+    const out = (r.text || '').trim().replace(/^```[a-z]*\n?|```$/g, '').trim();
+    if (!out) throw new Error('risposta vuota');
+    VC.prompt = out; const ta = $('#vcPrompt'); ta.value = out; ta.classList.add('flash'); setTimeout(() => ta.classList.remove('flash'), 3000);
+    say('Prompt scritto alle ' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '. Puoi correggerlo a mano o chiedere una modifica.');
+    if (change) $('#vcChange').value = '';
+  } catch (e) { say(''); toast('Assistente video: ' + e.message, true, 8000); }
+  finally { $('#vcWrite').disabled = false; $('#vcFix').disabled = false; }
+}
+function vcRenderRefs() {
+  const box = $('#vcRefs'); box.replaceChildren();
+  VC.refs.forEach((r, i) => {
+    const it = findItem(r.id); if (!it) return;
+    const img = el('img', { loading: 'lazy', referrerpolicy: 'no-referrer', style: 'width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;display:block' }); itemSrc(it).then(u => img.src = u);
+    const sel = el('select', { style: 'width:100%;font-size:12px;margin-top:3px' }, ...Object.entries(VC_ROLES).map(([k, v]) => el('option', { value: k, text: v })));
+    sel.value = r.role; sel.onchange = () => { r.role = sel.value; };
+    const nm = el('input', { type: 'text', placeholder: 'nome', value: r.name || '', style: 'width:100%;font-size:12px;margin-top:3px;padding:3px 5px' }); nm.oninput = () => { r.name = nm.value; };
+    box.append(el('div', { style: 'width:104px;flex:none' },
+      el('div', { style: 'position:relative' }, img,
+        el('span', { text: '@Image' + (i + 1), style: 'position:absolute;left:4px;top:4px;background:rgba(0,0,0,.7);color:#fff;font-size:11px;padding:1px 5px;border-radius:4px' }),
+        el('button', { text: '✕', title: 'Togli', style: 'position:absolute;right:3px;top:3px;border:0;border-radius:50%;width:22px;height:22px;background:rgba(255,255,255,.9);cursor:pointer', onclick: () => { VC.refs.splice(i, 1); vcRenderRefs(); } })),
+      sel, nm));
+  });
+  box.append(el('button', { class: 'btn sm', text: '+ Immagini', style: 'align-self:center', onclick: () => pickImages('Reference per il video', ids => { for (const id of ids) if (!VC.refs.find(x => x.id === id)) VC.refs.push(vcRef(id)); vcRenderRefs(); }, false, VC.refs.map(x => x.id)) }));
+  $('#vcRefNote').textContent = VC.refs.length ? 'L\'ordine qui è l\'ordine dei tag. Se togli o aggiungi immagini, riscrivi il prompt: i tag cambiano numero.' : 'Senza reference il video nasce solo dal testo.';
+}
+function vcRef(id, s) {
+  const x = classifyRef(id) || {}; const it = x.it || findItem(id) || {};
+  if (x.role === 'char') return { id, role: 'char', name: x.c.nome, note: x.c.descrizione || '' };
+  if (x.role === 'capo') return { id, role: 'capo', name: x.c.nome, note: [x.c.materiale, x.c.descrizione].filter(Boolean).join(', ') };
+  if (x.role === 'location') return { id, role: 'location', name: (s && s.luogo) || it.title || '', note: '' };
+  return { id, role: it.sceneN != null || it.mjJob || /^(Scena|Adattata)/.test(it.title || '') ? 'still' : 'other', name: '', note: it.title || '' };
+}
+/* the one place where a video prompt is written and a clip is launched (scene clip, whole reel, free video) */
+function openVideoComposer({ title, brief = '', refIds = [], dur = 7, sceneN, scene, auto = false }) {
+  if (!P) return toast('Crea prima una località');
+  VC = { title, brief, dur, sceneN, refs: refIds.filter(findItem).slice(0, 50).map(id => vcRef(id, scene)), prompt: '', speech: false, music: false };
+  let m = $('#mVideo');
+  if (!m) {
+    m = el('div', { class: 'modal-bg', id: 'mVideo' }, el('div', { class: 'modal', style: 'max-width:760px' },
+      el('div', { class: 'row', style: 'margin-bottom:8px' }, el('h2', { id: 'vcTitle', style: 'margin:0' }), el('span', { class: 'grow' }), el('button', { class: 'btn sm', text: 'Chiudi', onclick: () => m.classList.remove('on') })),
+      el('label', { class: 'small muted', text: 'Cosa deve succedere (scrivi come vuoi, anche in italiano)' }),
+      el('textarea', { id: 'vcBrief', rows: 4, style: 'width:100%', placeholder: 'Es. Lei cammina da modella sulla scalinata della chiesa con l\'abito di maiolica, inciampa sull\'ultimo gradino e si rialza come se niente fosse. Si sentono i passi e le campane.' }),
+      el('div', { class: 'small muted', style: 'margin:10px 0 4px', text: 'Reference: chi è chi' }),
+      el('div', { id: 'vcRefs', style: 'display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;align-items:flex-start' }),
+      el('div', { class: 'small muted', id: 'vcRefNote' }),
+      el('div', { class: 'row', style: 'margin:10px 0;flex-wrap:wrap;gap:10px' },
+        el('label', { class: 'small' }, 'Durata (s) ', el('input', { type: 'number', id: 'vcDur', min: 2, max: 45, style: 'width:70px' })),
+        el('label', { class: 'small' }, el('input', { type: 'checkbox', id: 'vcSpeech' }), ' Parlato'),
+        el('label', { class: 'small' }, el('input', { type: 'checkbox', id: 'vcMusic' }), ' Musica'),
+        el('span', { class: 'grow' }),
+        el('button', { class: 'btn pri', id: 'vcWrite', text: '✍ Scrivi il prompt', onclick: () => vcWrite('') })),
+      el('label', { class: 'small muted', text: 'Prompt video (riferimenti con tag, impostazione, shot con i secondi, suoni)' }),
+      el('textarea', { id: 'vcPrompt', rows: 12, style: 'width:100%;font-family:ui-monospace,monospace;font-size:12.5px' }),
+      el('div', { class: 'row', style: 'margin-top:6px' },
+        el('input', { type: 'text', id: 'vcChange', class: 'grow', placeholder: 'Chiedi una modifica: es. "più lenta la camera", "aggiungi il rumore del mare"' }),
+        el('button', { class: 'btn', id: 'vcFix', text: 'Modifica', onclick: () => { const c = $('#vcChange').value.trim(); if (!c) return toast('Scrivi la modifica', true); vcWrite(c); } })),
+      el('div', { class: 'small muted', id: 'vcStatus', style: 'min-height:18px;margin:6px 0' }),
+      el('div', { class: 'row', style: 'justify-content:flex-end;gap:8px' },
+        el('button', { class: 'btn', text: 'Copia prompt', onclick: () => copyText($('#vcPrompt').value) }),
+        el('button', { class: 'btn pri', id: 'vcGo', text: '▶ Crea clip con Happy Wan', onclick: () => {
+          const prompt = $('#vcPrompt').value.trim(); if (!prompt) return toast('Prima scrivi il prompt (pulsante ✍).', true);
+          const tags = [...prompt.matchAll(/@Image(\d+)/g)].map(x => +x[1]); const bad = tags.filter(n => n < 1 || n > VC.refs.length);
+          if (bad.length) return toast('Il prompt cita @Image' + bad[0] + ' ma le reference sono ' + VC.refs.length + ': riscrivi il prompt.', true, 7000);
+          const dur = Math.max(2, Math.min(45, Math.round(+$('#vcDur').value || 7)));
+          m.classList.remove('on'); makeClip({ prompt, refIds: VC.refs.map(r => r.id), dur, title: VC.title, sceneN: VC.sceneN });
+        } }))));
+    m.addEventListener('mousedown', e => { if (e.target === m) m.classList.remove('on'); });
+    m.querySelector('#vcChange').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#vcFix').click(); } };
+    document.body.append(m);
+    $('#vcSpeech').onchange = e => { if (VC) VC.speech = e.target.checked; }; $('#vcMusic').onchange = e => { if (VC) VC.music = e.target.checked; };
+  }
+  $('#vcTitle').textContent = title; $('#vcBrief').value = brief; $('#vcDur').value = dur; $('#vcPrompt').value = ''; $('#vcChange').value = ''; $('#vcStatus').textContent = '';
+  $('#vcSpeech').checked = false; $('#vcMusic').checked = false;
+  vcRenderRefs(); m.classList.add('on');
+  if (auto && Settings.key) vcWrite('');
+}
+function sceneBrief(s, tc) {
+  const chars = (s.personaggi || []).map(charById).filter(Boolean).map(c => c.nome), capi = (s.capi || []).map(capoById).filter(Boolean).map(c => c.nome);
+  return [`Scena ${s.n} (${s.tipo}${tc ? ', da ' + tc[0] + ' s a ' + tc[1] + ' s' : ', ' + (s.durata_s || 7) + ' s'}) · luogo: ${s.luogo || ''}`, chars.length ? 'Persone: ' + chars.join(', ') : '', capi.length ? 'Capi indossati: ' + capi.join(', ') : (s.abito ? 'Abito: ' + s.abito : ''), 'Azione: ' + (s.azione || ''), s.camera ? 'Camera: ' + s.camera : '', s.luce ? 'Luce: ' + s.luce : '', s.audio ? 'Suoni: ' + s.audio : '', s.prompt_video ? 'Traccia video: ' + s.prompt_video : ''].filter(Boolean).join('\n');
+}
+function bestStill(s) { const imgs = (s.imageIds || []).map(findItem).filter(Boolean); return imgs.filter(i => /^Adattata/.test(i.title || '')).pop() || imgs[imgs.length - 1]; }
 function sceneClip(s) {
-  const base = sceneRefItems(s).map(x => x.it.id);
-  const imgs = (s.imageIds || []).map(findItem).filter(Boolean);
-  const best = imgs.filter(i => /^Adattata/.test(i.title || '')).pop() || imgs[imgs.length - 1];
-  const pre = [...new Set([...(best ? [best.id] : []), ...base])];
-  pickImages('Reference per la clip della scena ' + s.n + ' (togli o aggiungi)', ids => {
-    const prompt = `${s.prompt_video || s.azione}\n\n${clipRefLines(ids, s)}\nVertical 9:16, realistic believable motion, natural physics, original ambient sound only, no music, no dialogue, nobody speaks to camera, no on-screen text or captions.`;
-    makeClip({ prompt, refIds: ids, dur: s.durata_s || 7, title: `Scena ${s.n} · ${s.titolo || s.luogo || ''}`, sceneN: s.n });
-  }, false, pre);
+  const best = bestStill(s);
+  const ids = [...new Set([...(best ? [best.id] : []), ...sceneRefItems(s).map(x => x.it.id)])];
+  openVideoComposer({ title: `Scena ${s.n} · ${s.titolo || s.luogo || ''}`, brief: sceneBrief(s), refIds: ids, dur: s.durata_s || 7, sceneN: s.n, scene: s, auto: true });
 }
 function reelClip() {
   const S = P.story; if (!S || !(S.scene || []).length) return;
-  const v = fullVideoPrompt(true); const tcs = sceneTimecodes(); const tot = tcs[tcs.length - 1][1];
-  if (tot > 45) toast('Happy Wan arriva a 45 s: il reel verrà fatto di 45 s.', true);
-  // add the best still of each scene as extra reference
-  const ids = v.refs.slice();
-  for (const s of S.scene) { const imgs = (s.imageIds || []).map(findItem).filter(Boolean); const b = imgs.filter(i => /^Adattata/.test(i.title || '')).pop() || imgs[imgs.length - 1]; if (b && !ids.includes(b.id)) ids.push(b.id); }
-  const extra = ids.slice(v.refs.length).map((id, i) => { const it = findItem(id); return `Image ${v.refs.length + i + 1} is a still of scene ${it.sceneN || ''}: match its look, people, outfit and setting.`; }).join('\n');
-  makeClip({ prompt: v.text + (extra ? '\n' + extra : ''), refIds: ids, dur: Math.min(45, tot), title: 'Reel intero · ' + (S.titolo || P.place) });
+  const tcs = sceneTimecodes(); const tot = Math.min(45, tcs[tcs.length - 1][1]);
+  if (tcs[tcs.length - 1][1] > 45) toast('Happy Wan arriva a 45 s: il reel verrà fatto di 45 s.', true);
+  const ids = [];
+  const add = id => { if (id && findItem(id) && !ids.includes(id)) ids.push(id); };
+  for (const c of S.personaggi || []) add(c.imageId);
+  for (const c of S.capi || []) add(c.imageId);
+  for (const s of S.scene) { for (const id of s.refIds || []) add(id); const b = bestStill(s); if (b) add(b.id); }
+  const brief = `Reel intero "${S.titolo || P.place}", ${tot} s, una scena dopo l'altra con questi tempi (ogni scena diventa uno o più shot; il finale è corale):\n\n` + S.scene.map((s, i) => sceneBrief(s, tcs[i])).join('\n\n');
+  openVideoComposer({ title: 'Reel intero · ' + (S.titolo || P.place), brief, refIds: ids, dur: tot, auto: true });
 }
+function freeVideo() { openVideoComposer({ title: 'Video libero · ' + (P ? P.place : ''), brief: '', refIds: (P.genRefs || []).slice(), dur: 7 }); }
 function renderVideos() {
   if (!P) return; const g = $('#vidGrid'); if (!g) return; g.replaceChildren();
   P.videos = P.videos || [];
   for (const p of videoPending) g.append(el('div', { class: 'tile loading', style: 'aspect-ratio:9/16' }, el('div', {}, el('div', { class: 'spin' }), p.title, el('div', { class: 'small', text: p.state }))));
-  if (!P.videos.length && !videoPending.length) { g.append(el('div', { class: 'empty', text: 'Le clip Happy Wan compaiono qui. Creale dallo Storytelling, su ogni scena o per il reel intero.' })); return; }
+  if (!P.videos.length && !videoPending.length) { g.append(el('div', { class: 'empty', text: 'Le clip Happy Wan compaiono qui. Creale dallo Storytelling (su ogni scena o per il reel intero) oppure con "＋ Video libero".' })); return; }
   for (const v of P.videos) {
     const vid = el('video', { controls: true, preload: 'metadata', playsinline: true, style: 'width:100%;aspect-ratio:9/16;background:#111;border-radius:8px;display:block' });
     blobURL(v.blobKey).then(u => vid.src = u);
@@ -1615,6 +1725,7 @@ async function init() {
   $('#btnGen').onclick = () => { const p = $('#genPrompt').value.trim(); if (!p) return toast('Scrivi il prompt', true); generate({ prompt: p, refIds: P.genRefs, count: +$('#genCount').value, title: p.slice(0, 40) }); };
   $('#btnGenMj').onclick = () => { const p = $('#genPrompt').value.trim(); if (!p) return toast('Scrivi il prompt', true); mjGenerate({ prompt: p, baseId: (P.genRefs || [])[0], title: p.slice(0, 40) }); };
   $('#btnMjImport').onclick = mjImportDialog;
+  $('#btnFreeVideo').onclick = freeVideo;
   $('#imgUpload').onchange = e => { addFiles([...e.target.files], 'gen'); e.target.value = ''; };
   $('#sMjInfo').textContent = MJ.available ? 'Midjourney automatico attivo: l\'app usa la scheda midjourney.com del tuo Chrome. Togli il chip Personalization dalla barra di Midjourney se vuoi solo i profili scritti qui.' : (MJB.capable ? '' : 'Midjourney automatico: apri l\'app dall\'estensione Chrome (vedi LEGGIMI). Da qui puoi solo copiare i prompt.');
   if (MJB.native) $('#sMjInfo').textContent = 'Midjourney automatico: usa la scheda Midjourney in basso per entrare nel tuo account, poi i pulsanti Midjourney funzionano da qui.';
