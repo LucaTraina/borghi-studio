@@ -100,24 +100,14 @@ public class MainActivity extends Activity {
                 return true;
             }
             @Override
-            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-                Uri u = r.getUrl();
-                String p = u.getPath();
-                if (APP_HOST.equals(u.getHost()) && p != null && p.contains("/__mj/")) {
-                    try {
-                        File f = mjFile(p.substring(p.lastIndexOf('/') + 1));
-                        Map<String, String> h = new HashMap<>();
-                        h.put("Cache-Control", "no-store");
-                        WebResourceResponse resp = new WebResourceResponse("image/png", null, new FileInputStream(f));
-                        resp.setResponseHeaders(h);
-                        return resp;
-                    } catch (Exception e) {
-                        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", new HashMap<String, String>(), new java.io.ByteArrayInputStream(new byte[0]));
-                    }
-                }
-                return null;
-            }
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) { return mjFileResponse(r); }
         });
+        try {
+            android.webkit.ServiceWorkerController.getInstance().setServiceWorkerClient(new android.webkit.ServiceWorkerClient() {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebResourceRequest r) { return mjFileResponse(r); }
+            });
+        } catch (Exception e) { }
         appView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
@@ -192,6 +182,22 @@ public class MainActivity extends Activity {
         String host = Uri.parse(url).getHost();
         if (host == null || !host.endsWith("midjourney.com")) return;
         mjView.evaluateJavascript("(function(){" + src + ";bsBridgeMain('native')})()", null);
+    }
+
+    /** Images fetched by the helper are handed to the planner as ordinary files under /__mj/. */
+    WebResourceResponse mjFileResponse(WebResourceRequest r) {
+        Uri u = r.getUrl();
+        String p = u.getPath();
+        if (!APP_HOST.equals(u.getHost()) || p == null || !p.contains("/__mj/")) return null;
+        Map<String, String> h = new HashMap<>();
+        h.put("Cache-Control", "no-store");
+        try {
+            WebResourceResponse resp = new WebResourceResponse("image/png", null, new FileInputStream(mjFile(p.substring(p.lastIndexOf('/') + 1))));
+            resp.setResponseHeaders(h);
+            return resp;
+        } catch (Exception e) {
+            return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, new java.io.ByteArrayInputStream(new byte[0]));
+        }
     }
 
     File mjFile(String name) {
