@@ -108,7 +108,11 @@ const Settings = {
 /* ============ Gemini API ============ */
 const API = 'https://generativelanguage.googleapis.com/v1beta';
 const Gemini = {
-  async req(path, body, { method = 'POST', tries = 4, headers = {} } = {}) {
+  busy: 0, lock: null,
+  async hold() { this.busy++; try { if (!this.lock && navigator.wakeLock) { this.lock = await navigator.wakeLock.request('screen'); this.lock.addEventListener('release', () => { this.lock = null; }); } } catch (e) { } },
+  release() { this.busy = Math.max(0, this.busy - 1); if (!this.busy && this.lock) { try { this.lock.release(); } catch (e) { } this.lock = null; } },
+  async req(path, body, opt) { await this.hold(); try { return await this.req0(path, body, opt); } finally { this.release(); } },
+  async req0(path, body, { method = 'POST', tries = 4, headers = {} } = {}) {
     if (!Settings.key) { openSettings(); throw new Error('Manca la chiave API: aprila in Impostazioni.'); }
     let last;
     for (let i = 0; i < tries; i++) {
@@ -167,13 +171,18 @@ const Gemini = {
     if (search) body.tools = [{ googleSearch: {} }];
     if (json && !search) body.generationConfig.responseMimeType = 'application/json';
     if (temperature != null) body.generationConfig.temperature = temperature;
-    let r;
+    let r, searchError = null;
     try { r = await this.req(`/models/${model}:generateContent`, body); }
     catch (e) {
-      if (search && e.status === 400) { delete body.tools; r = await this.req(`/models/${model}:generateContent`, body); }
-      else throw e;
+      if (!search || (e.status !== 400 && e.status !== 403 && e.status !== 404)) throw e;
+      searchError = e.message;
+      try { body.tools = [{ google_search: {} }]; r = await this.req(`/models/${model}:generateContent`, body, { tries: 1 }); searchError = null; }
+      catch (e2) { delete body.tools; r = await this.req(`/models/${model}:generateContent`, body); }
     }
-    return { text: this.textOf(r), sources: this.sourcesOf(r), raw: r };
+    const sources = this.sourcesOf(r);
+    const gm = r?.candidates?.[0]?.groundingMetadata;
+    const searched = !!(gm && ((gm.webSearchQueries || []).length || sources.length));
+    return { text: this.textOf(r), sources, raw: r, searched, searchError };
   },
   // image generation / edit. refs = [Blob]
   async image({ prompt, refs = [], aspect = '3:4', size = '2K', model }) {
@@ -285,15 +294,21 @@ Metti 6-10 fatti, 8-12 luoghi, 3-6 tradizioni, 5-8 materiali, 5-8 gag.`;
   try {
     const r = await Gemini.text({ prompt, search: true, system: 'Sei un ricercatore e location scout per un fashion artist. Verifichi i fatti sulle fonti web. Non inventi.' });
     const j = parseJSONloose(r.text);
-    P.research = j ? Object.assign(j, { fonti: r.sources, at: Date.now() }) : { raw: r.text, fonti: r.sources, at: Date.now() };
+    const web = { searched: r.searched, error: r.searchError || '', model: Settings.text };
+    P.research = j ? Object.assign(j, { fonti: r.sources, at: Date.now(), web }) : { raw: r.text, fonti: r.sources, at: Date.now(), web };
     save(); renderResearch(); renderRefChips();
-    toast('Ricerca completata');
+    toast(r.searched ? 'Ricerca completata con ' + r.sources.length + ' fonti web' : 'Ricerca fatta SENZA web: vedi l\'avviso in alto', !r.searched);
   } catch (e) { toast('Ricerca: ' + e.message, true); renderResearch(); }
   btn.disabled = false; btn.textContent = 'Cerca sul web';
 }
 function renderResearch() {
   const out = $('#researchOut'); out.replaceChildren();
   const R = P && P.research; if (!R) return;
+  if (R.web && !R.web.searched) out.append(el('div', { class: 'card', style: 'border-color:#b5532c;background:#fbeee8' }, el('h2', { text: 'Attenzione: questa ricerca NON ha usato il web' }),
+    el('p', { class: 'small', text: 'Il modello ' + (R.web.model || '') + ' ha risposto solo con quello che sapeva già.' + (R.web.error ? ' Motivo dato da Google: ' + R.web.error : ' Google non ha restituito né ricerche né fonti.') }),
+    el('p', { class: 'small', text: 'Prova a premere di nuovo "Cerca sul web". Se si ripete, apri Impostazioni e scegli un altro modello di testo (per esempio un Gemini Pro o Flash senza "lite").' }),
+    el('button', { class: 'btn pri', text: 'Riprova la ricerca', onclick: runResearch })));
+  else if (R.web && R.web.searched) out.append(el('p', { class: 'small muted', text: '✓ Ricerca fatta sul web con ' + (R.fonti || []).length + ' fonti (' + (R.web.model || '') + ').' }));
   if (R.raw) { out.append(el('div', { class: 'card' }, el('h2', { text: 'Risultato' }), el('div', { class: 'pre', text: R.raw }))); }
   if (R.sintesi) out.append(el('div', { class: 'card' }, el('h2', { text: P.place }), el('p', { text: R.sintesi })));
   const list = (title, arr, fn) => (arr && arr.length) ? el('div', { class: 'card' }, el('h2', { text: title }), el('ul', { class: 'facts' }, arr.map(fn))) : null;
