@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'app.borghistudio'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'app.borghistudio'
+        minSdk 29
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+    signingConfigs {
+        fixed { storeFile file('../borghi.keystore'); storePassword 'borghistudio'; keyAlias 'borghi'; keyPassword 'borghistudio' }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.fixed }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
